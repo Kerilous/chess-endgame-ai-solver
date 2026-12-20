@@ -18,11 +18,12 @@
 
 ## Live Demo & Screenshots Showcase
 
+
 ### Live Demo Video
 
-> **GitHub Inline Video Embed:** Drag and drop `docs/media/app_demo.mp4` into the GitHub README editor to generate an inline player, or watch/download the full walkthrough directly below.
 
-- **Direct Demo File:** [`docs/media/app_demo.mp4`](./docs/media/app_demo.mp4)
+https://github.com/user-attachments/assets/65bb667e-1982-4eb4-a4aa-b4ff3d8b8f8c
+
 
 ### Application Screenshots
 
