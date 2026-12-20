@@ -325,11 +325,61 @@ void main() {
       expect(endgameHeuristic(mateIn2), greaterThanOrEqualTo(1.0));
     });
 
-    test('AlgorithmRegistry registers bfs, dfs, astar dynamically', () {
+    test('AlgorithmRegistry registers all 7 algorithms across 4 categories', () {
       final ids = AlgorithmRegistry.all.map((a) => a.id).toList();
-      expect(ids, equals(<String>['bfs', 'dfs', 'astar']));
+      expect(AlgorithmRegistry.all.length, 7);
+      expect(AlgorithmRegistry.activeCategories.length, 4);
+      expect(
+        ids,
+        equals(<String>[
+          'bfs',
+          'dfs',
+          'ids',
+          'greedy',
+          'astar',
+          'ida_star',
+          'hill_climbing',
+        ]),
+      );
+      expect(AlgorithmRegistry.byId('bfs').isOptimal, isTrue);
+      expect(AlgorithmRegistry.byId('ids').isOptimal, isTrue);
       expect(AlgorithmRegistry.byId('astar').isOptimal, isTrue);
+      expect(AlgorithmRegistry.byId('ida_star').isOptimal, isTrue);
       expect(AlgorithmRegistry.byId('dfs').isOptimal, isFalse);
+      expect(AlgorithmRegistry.byId('greedy').isOptimal, isFalse);
+      expect(AlgorithmRegistry.byId('hill_climbing').isOptimal, isFalse);
+    });
+
+    test('IDS, Greedy, IDA*, and Hill Climbing solve mate-in-2 KRK legally', () {
+      final mateIn2 = MovesEngine.presetPosition(EndgameMode.krk, variant: 1);
+
+      final bfsRes = AlgorithmRegistry.byId('bfs').solve(mateIn2);
+      final idsRes = AlgorithmRegistry.byId('ids').solve(mateIn2);
+      final greedyRes = AlgorithmRegistry.byId('greedy').solve(mateIn2);
+      final idaRes = AlgorithmRegistry.byId('ida_star').solve(mateIn2);
+      final hillRes = AlgorithmRegistry.byId('hill_climbing').solve(mateIn2);
+
+      expect(bfsRes.isSolved, isTrue);
+
+      for (final res in <SearchResult>[idsRes, greedyRes, idaRes, hillRes]) {
+        expect(
+          res.isSolved,
+          isTrue,
+          reason: '${res.algorithmId} should solve mate-in-2 KRK preset',
+        );
+        expect(res.path, isNotEmpty);
+        expect(res.path.last.isCheckmate, isTrue);
+        expect(res.metrics.expandedNodes, greaterThan(0));
+      }
+
+      // Optimal algorithms must match BFS shortest-path cost.
+      expect(idsRes.metrics.solutionCost, equals(bfsRes.metrics.solutionCost));
+      expect(idaRes.metrics.solutionCost, equals(bfsRes.metrics.solutionCost));
+
+      // Verify linear / constant frontier memory bounds.
+      expect(idsRes.metrics.maxFrontierSize, lessThan(bfsRes.metrics.maxFrontierSize));
+      expect(idaRes.metrics.maxFrontierSize, lessThan(bfsRes.metrics.maxFrontierSize));
+      expect(hillRes.metrics.maxFrontierSize, equals(1));
     });
 
     test('BFS, DFS, and A* solve multi-endgame positions legally', () {
@@ -398,6 +448,7 @@ void main() {
       final suite = await AiEngineRunner.benchmarkAllInBackground(
         start: krkDefault,
       );
+      expect(suite.results.length, 7);
       expect(suite.results.length, AlgorithmRegistry.all.length);
       expect(suite.winners.shortestPathId, isNotNull);
       expect(suite.winners.fastestId, isNotNull);

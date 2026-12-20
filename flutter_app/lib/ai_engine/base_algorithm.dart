@@ -32,6 +32,7 @@ enum AlgorithmCategory {
 enum ExplainerAnimationType {
   bfsLevelWave,
   dfsBranchBacktrack,
+  idsDepthLimitWave,
   ucsCostWave,
   astarPriorityWave,
   greedyHeuristicWave,

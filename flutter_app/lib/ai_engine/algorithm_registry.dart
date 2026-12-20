@@ -19,6 +19,10 @@ library;
 import 'algorithms/astar_algorithm.dart';
 import 'algorithms/bfs_algorithm.dart';
 import 'algorithms/dfs_algorithm.dart';
+import 'algorithms/greedy_algorithm.dart';
+import 'algorithms/hill_climbing_algorithm.dart';
+import 'algorithms/ida_star_algorithm.dart';
+import 'algorithms/ids_algorithm.dart';
 import 'base_algorithm.dart';
 
 /// Central plug-and-play registry read by both background Isolates and the UI.
@@ -27,7 +31,11 @@ abstract final class AlgorithmRegistry {
   static const List<SearchAlgorithm> registeredAlgorithms = <SearchAlgorithm>[
     BfsAlgorithm(),
     DfsAlgorithm(),
+    IdsAlgorithm(),
+    GreedyAlgorithm(),
     AStarAlgorithm(),
+    IdaStarAlgorithm(),
+    HillClimbingAlgorithm(),
   ];
 
   /// Unmodifiable view of every registered [SearchAlgorithm] in display order.

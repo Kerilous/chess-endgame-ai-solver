@@ -1,0 +1,11 @@
+# IDE & Editor files
+.idea/
+.vscode/
+*.iml
+
+# Microsoft Office temporary lock files
+~$*.docx
+
+# OS clutter
+.DS_Store
+Thumbs.db

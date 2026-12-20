@@ -501,6 +501,9 @@ class SuccessorTransition {
 
   /// Semantic explanation tag for Black's reply (`null` on checkmate).
   final TacticalTag? blackTacticalTag;
+
+  /// True when White's move delivers immediate checkmate on [midState].
+  bool get isCheckmate => whiteTacticalTag == TacticalTag.deliverCheckmate;
 }
 
 /// One playback frame along the reconstructed checkmate solution path.

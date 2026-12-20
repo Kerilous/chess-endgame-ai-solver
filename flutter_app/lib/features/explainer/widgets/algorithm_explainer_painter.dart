@@ -3,9 +3,9 @@
 /// Continuous looping `CustomPainter` visualizations showing *how* each search
 /// algorithm explores the state space.
 ///
-/// Supports all 7 [ExplainerAnimationType] presets out of the box (`bfs`,
-/// `dfs`, `ucs`, `astar`, `greedy`, `idaStar`, `hillClimbing`) so newly added
-/// algorithms automatically receive a tailored animation.
+/// Supports all [ExplainerAnimationType] presets out of the box (`bfs`,
+/// `dfs`, `ids`, `ucs`, `astar`, `greedy`, `idaStar`, `hillClimbing`) so newly
+/// added algorithms automatically receive a tailored animation.
 library;
 
 import 'dart:math' as math;
@@ -116,6 +116,8 @@ class _ExplainerPainter extends CustomPainter {
         _paintBfs(canvas, size);
       case ExplainerAnimationType.dfsBranchBacktrack:
         _paintDfs(canvas, size);
+      case ExplainerAnimationType.idsDepthLimitWave:
+        _paintIds(canvas, size);
       case ExplainerAnimationType.astarPriorityWave:
         _paintAStarOrGreedy(canvas, size, showG: true);
       case ExplainerAnimationType.greedyHeuristicWave:
@@ -283,6 +285,130 @@ class _ExplainerPainter extends CustomPainter {
       prefix: 'LIFO:',
       items: stackItems,
       color: stage == 2 ? AppColors.coral : accent,
+    );
+  }
+
+  void _paintIds(Canvas canvas, Size size) {
+    final nodes = _treeNodes(size);
+    const labels = <String>['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    final treeH = size.height - 28;
+
+    // 3 deepening passes: L=1 (0..0.24), L=2 (0.24..0.56), L=3 (0.56..1.0)
+    final yL1 = treeH * 0.31;
+    final yL2 = treeH * 0.67;
+    final yL3 = treeH * 0.96;
+
+    late final int limit;
+    late final double limitY;
+    late final List<int> visitOrder;
+    late final int activeStep;
+
+    if (progress < 0.24) {
+      limit = 1;
+      limitY = yL1;
+      visitOrder = const <int>[0];
+      activeStep = 0;
+    } else if (progress < 0.56) {
+      limit = 2;
+      final localT = (progress - 0.24) / 0.32;
+      final slideT = (localT / 0.22).clamp(0.0, 1.0);
+      limitY = yL1 + (yL2 - yL1) * Curves.easeOutCubic.transform(slideT);
+      visitOrder = const <int>[0, 1, 2];
+      activeStep = (localT * visitOrder.length).floor().clamp(0, visitOrder.length - 1);
+    } else {
+      limit = 3;
+      final localT = (progress - 0.56) / 0.44;
+      final slideT = (localT / 0.16).clamp(0.0, 1.0);
+      limitY = yL2 + (yL3 - yL2) * Curves.easeOutCubic.transform(slideT);
+      visitOrder = const <int>[0, 1, 3, 4, 2, 5];
+      activeStep = (localT * visitOrder.length).floor().clamp(0, visitOrder.length - 1);
+    }
+
+    final visited = <int>{
+      for (var i = 0; i <= activeStep; i++) visitOrder[i],
+    };
+    final activeNode = visitOrder[activeStep];
+    final goalReached = limit == 3 && activeNode == 5;
+
+    // Draw tree edges first (lit when both endpoints were explored in this pass)
+    for (final (u, v) in _treeEdges) {
+      final lit = visited.contains(u) && visited.contains(v);
+      final isGoalEdge = goalReached && u == 2 && v == 5;
+      canvas.drawLine(
+        nodes[u],
+        nodes[v],
+        Paint()
+          ..color = isGoalEdge
+              ? AppColors.amber
+              : (lit ? accent.withValues(alpha: 0.80) : AppColors.glassBorderHover)
+          ..strokeWidth = lit ? 2.1 : 1.1,
+      );
+    }
+
+    // Glowing horizontal depth-limit line stepping down L=1 -> L=2 -> L=3
+    canvas.drawLine(
+      Offset(12, limitY),
+      Offset(size.width - 12, limitY),
+      Paint()
+        ..color = accent.withValues(alpha: 0.22)
+        ..strokeWidth = 6.0,
+    );
+    canvas.drawLine(
+      Offset(12, limitY),
+      Offset(size.width - 12, limitY),
+      Paint()
+        ..color = accent.withValues(alpha: 0.90)
+        ..strokeWidth = 1.8,
+    );
+
+    final limitTag = TextPainter(
+      text: TextSpan(
+        text: 'L=$limit',
+        style: TextStyle(
+          fontFamily: 'JetBrains Mono',
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          color: accent,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    limitTag.paint(
+      canvas,
+      Offset(size.width - limitTag.width - 14, limitY - limitTag.height - 3),
+    );
+
+    // Draw nodes (dimmed outside depth limit, depth-first illuminated inside)
+    for (var i = 0; i < nodes.length; i++) {
+      final isVisited = visited.contains(i);
+      final isGoal = goalReached && i == 5;
+      final color = isGoal
+          ? AppColors.amber
+          : (isVisited ? accent : AppColors.textDim);
+      _drawNode(
+        canvas,
+        nodes[i],
+        label: isGoal ? '#' : labels[i],
+        color: color,
+        filled: isVisited,
+        glow: activeNode == i || isGoal,
+      );
+    }
+
+    final activeBranch = switch (activeNode) {
+      0 => 'A',
+      1 => 'A→B',
+      2 => 'A→C',
+      3 => 'A→B→D',
+      4 => 'A→B→E',
+      _ => 'A→C→F',
+    };
+    _drawStructureStrip(
+      canvas,
+      size,
+      prefix: 'DLS:',
+      items: <String>['L=$limit', activeBranch],
+      color: goalReached ? AppColors.amber : accent,
     );
   }
 

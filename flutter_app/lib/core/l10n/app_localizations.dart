@@ -618,17 +618,81 @@ class AppStrings {
         ? (maxNodesExpanded / minNodesExpanded).toStringAsFixed(1)
         : '1.0';
 
+    final minCost = solved
+        .map((r) => r.metrics.solutionCost)
+        .reduce(math.min);
+
+    SearchResult? resultOf(String id) {
+      for (final r in suite.results) {
+        if (r.algorithmId == id) return r;
+      }
+      return null;
+    }
+
+    final bfsRes = resultOf('bfs');
+    final idaRes = resultOf('ida_star');
+    final idsRes = resultOf('ids');
+    final hillRes = resultOf('hill_climbing');
+
+    // Highlight linear-memory optimal solvers (IDA* / IDS) when they match the
+    // shortest mate while holding a smaller frontier than BFS.
+    final lowMemOptimal = <SearchResult>[
+      if (idaRes != null &&
+          idaRes.isSolved &&
+          idaRes.metrics.solutionCost == minCost)
+        idaRes,
+      if (idsRes != null &&
+          idsRes.isSolved &&
+          idsRes.metrics.solutionCost == minCost)
+        idsRes,
+    ];
+    final bfsFrontier = bfsRes != null && bfsRes.isSolved
+        ? bfsRes.metrics.maxFrontierSize
+        : null;
+
+    final extraNotes = <String>[];
+    if (lowMemOptimal.isNotEmpty) {
+      final bestLowMem = lowMemOptimal.first;
+      final algoMeta = AlgorithmRegistry.tryById(bestLowMem.algorithmId);
+      final frontier = bestLowMem.metrics.maxFrontierSize;
+      if (bfsFrontier == null || frontier < bfsFrontier) {
+        if (isAr) {
+          extraNotes.add(
+            'كما حقّقت ${algoMeta?.nameAr ?? bestLowMem.algorithmId} أقصر مسار ($minCost نقلات) بذروة ذاكرة خطية قدرها $frontier فقط.',
+          );
+        } else {
+          extraNotes.add(
+            '${algoMeta?.nameEn ?? bestLowMem.algorithmId} matched the optimal $minCost-move mate with a peak frontier of just $frontier.',
+          );
+        }
+      }
+    }
+
+    if (hillRes != null && !hillRes.isSolved) {
+      if (isAr) {
+        extraNotes.add(
+          'توقفت خوارزمية تسلق التل (Hill Climbing) عند قمة محلية، وهو سلوك متوقع للبحث المحلي غير المكتمل.',
+        );
+      } else {
+        extraNotes.add(
+          'Hill Climbing stopped at a local minimum/plateau, illustrating why local search is incomplete.',
+        );
+      }
+    }
+
+    final suffix = extraNotes.isEmpty ? '' : ' ${extraNotes.join(' ')}';
+
     if (isAr) {
       return 'نجحت ${solved.length} من أصل ${suite.results.length} خوارزميات. '
           'حقّقت ${fewest?.nameAr ?? "-"} أقل استكشاف بـ $minNodesExpanded عقدة '
           '(تقليص بمقدار $ratioText× مقارنةً بـ $maxNodesExpanded عقدة)، '
-          'بينما قدّمت ${shortest?.nameAr ?? "-"} أقصر مسار و${fastest?.nameAr ?? "-"} أسرع زمن تنفيذ.';
+          'بينما قدّمت ${shortest?.nameAr ?? "-"} أقصر مسار و${fastest?.nameAr ?? "-"} أسرع زمن تنفيذ.$suffix';
     }
 
     return '${solved.length} of ${suite.results.length} algorithms reached checkmate. '
         '${fewest?.nameEn ?? "-"} expanded the fewest nodes ($minNodesExpanded — '
         '${ratioText}x leaner than $maxNodesExpanded), while '
         '${shortest?.nameEn ?? "-"} found the shortest mate and '
-        '${fastest?.nameEn ?? "-"} finished fastest.';
+        '${fastest?.nameEn ?? "-"} finished fastest.$suffix';
   }
 }

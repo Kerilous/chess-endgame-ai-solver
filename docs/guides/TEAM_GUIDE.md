@@ -51,7 +51,7 @@
 | `playback` | `playback_bar.dart` | شريط الخطوة ٣ للتحكم بالخطوات، شريط التمرير، السرعات، وشرائط النقلات المتتابعة. |
 | `playback` | `playback_keyboard_scope.dart` | يربط اختصارات لوحة المفاتيح (`←`, `→`, `Space`, `Home`, `End`) بالتحكم في التشغيل. |
 | `playback` | `playback.dart` | ملف تصدير موحّد لوحدة التشغيل المرحلي. |
-| `explainer` | `algorithm_explainer_painter.dart` | `CustomPainter` يرسم حركة استكشاف كل خوارزمية (BFS, DFS, A*, UCS, Greedy, IDA*, Hill Climbing). |
+| `explainer` | `algorithm_explainer_painter.dart` | `CustomPainter` يرسم حركة استكشاف كل خوارزمية (BFS, DFS, IDS, A*, UCS, Greedy, IDA*, Hill Climbing). |
 | `explainer` | `algorithm_explainer_card.dart` | بطاقة تعرض الأنيميشن التعليمي مع بيانات البنية والتعقيد (`O(b^d)` وغيرها). |
 | `explainer` | `explainer.dart` | ملف تصدير موحّد لوحدة الشرح المتحرك. |
 | `telemetry` | `tactical_story_card.dart` | بطاقة تعرض التحليل التكتيكي المقروء للنقلة الحالية بناءً على `buildTacticalStory`. |
@@ -133,7 +133,7 @@ BoardState ──▶ MovesEngine.getSuccessors() ──▶ قائمة SuccessorT
 
 ### ٤. `base_algorithm.dart` — العقد القياسي للخوارزميات ومُسجّل القياس
 - **`enum AlgorithmCategory`**: تصنيفات البحث (`uninformed`, `informed`, `memoryBounded`, `localSearch`).
-- **`enum ExplainerAnimationType`**: أنماط الأنيميشن السبعة المتاحة في بطاقة الشرح (`bfsLevelWave`, `dfsBranchBacktrack`, `ucsCostWave`, `astarPriorityWave`, `greedyHeuristicWave`, `idaThresholdRing`, `hillClimbingCurve`).
+- **`enum ExplainerAnimationType`**: أنماط الأنيميشن الثمانية المتاحة في بطاقة الشرح (`bfsLevelWave`, `dfsBranchBacktrack`, `idsDepthLimitWave`, `ucsCostWave`, `astarPriorityWave`, `greedyHeuristicWave`, `idaThresholdRing`, `hillClimbingCurve`).
 - **`class SearchTelemetry`**: مسجّل الأداء أثناء البحث:
   - `updateMaxFrontier(int frontierSize) -> void`: يحدّث ذروة الذاكرة (Frontier).
   - `recordExpansion(BoardState state, {required int frontierSize, double g, double h, double? f}) -> void`: يزيد عداد العقد المفتوحة ويسجل عينة متوازنة في `trace` (بحد أقصى 60 نقطة).
@@ -148,20 +148,24 @@ BoardState ──▶ MovesEngine.getSuccessors() ──▶ قائمة SuccessorT
 
 ---
 
-### ٥. الخوارزميات الجاهزة (`lib/ai_engine/algorithms/`)
-- **`bfs_algorithm.dart` → `class BfsAlgorithm`**: تنفذ `solve(...)` باستخدام طابور `Queue<(BoardState, int)>` ومجموعة `visited` مع فحص مبكر للكش مات (`O(b^d)`، كاملة ومثلى).
-- **`dfs_algorithm.dart` → `class DfsAlgorithm`**: تنفذ `solve(...)` باستخدام مكدس `List<(BoardState, int)>` وحد عمق آمن (`depthCap`) ومجموعة `visited` لمنع الدورات (`O(b · m)` ذاكرة).
-- **`astar_algorithm.dart` → `class AStarAlgorithm`**: تنفذ `solve(...)` باستخدام رتل الأولوية `MinHeap<_AStarNode>` المرتب حسب `f = g + h` مع كسر التعادل بـ `h` الأصغر وتحديث `bestG` وفحص الهدف عند السحب من الرتل لضمان الأمثلية.
+### ٥. الخوارزميات الجاهزة (`lib/ai_engine/algorithms/`) — ٧ خوارزميات تغطي جميع الفئات الأربع
+- **`bfs_algorithm.dart` → `class BfsAlgorithm`** (*Uninformed*): تنفذ `solve(...)` باستخدام طابور `Queue<(BoardState, int)>` ومجموعة `visited` مع فحص مبكر للكش مات (`O(b^d)` زمن/ذاكرة، كاملة ومثلى).
+- **`dfs_algorithm.dart` → `class DfsAlgorithm`** (*Uninformed*): تنفذ `solve(...)` باستخدام مكدس `List<(BoardState, int)>` وحد عمق آمن (`depthCap <= 16`) ومجموعة `visited` لمنع الدورات (`O(b · m)` ذاكرة، غير مثلى).
+- **`ids_algorithm.dart` → `class IdsAlgorithm`** (*Uninformed*): تكرر البحث بالعمق المحدود (`DLS(l = 1, 2, …, d)`) بمجموعة `onPath` للمسار النشط فقط ومكدس انتقالات، فتجمع بين أمثلية `BFS` وذاكرة خطية `O(b · d)`.
+- **`greedy_algorithm.dart` → `class GreedyAlgorithm`** (*Informed*): تعتمد على `MinHeap` مرتّب وفق `f(n) = h(n)` فقط (متجاهلةً `g(n)`) مع `visited` لمنع الدورات؛ سريعة جداً لكنها غير كاملة وغير مثلى.
+- **`astar_algorithm.dart` → `class AStarAlgorithm`** (*Informed*): تنفذ `solve(...)` باستخدام رتل الأولوية `MinHeap<_AStarNode>` المرتب حسب `f = g + h` مع كسر التعادل بـ `h` الأصغر وتحديث `bestG` وفحص الهدف عند السحب من الرتل لضمان الأمثلية.
+- **`ida_star_algorithm.dart` → `class IdaStarAlgorithm`** (*Memory-Bounded*): تطبّق بحثاً عمقياً متكرراً بعتبة `f(n) = g(n) + h(n) ≤ limit` تبدأ من `h(start)` وتتزايد بأقل `f` مقصوصة في كل دورة، فتضمن أقصر مسار بذاكرة خطية `O(b · d)`.
+- **`hill_climbing_algorithm.dart` → `class HillClimbingAlgorithm`** (*Local Search*): بحث محلي (Steepest-Ascent) يحتفظ بالحالة الحالية فقط (`O(1)` ذاكرة) مع حتى `8` محاولات إعادة تشغيل وبذرة عشوائية ثابتة `Random(7)` لكسر التعادل والسماح بالتحرك على الهضاب (`minH <= currentH`).
 
 ---
 
 ### ٦. `algorithm_registry.dart` — السجل الديناميكي للخوارزميات
 - **`abstract final class AlgorithmRegistry`**:
-  - `registeredAlgorithms`: القائمة المركزية التي تحتوي مثيلات الخوارزميات المفعّلة (`BfsAlgorithm`, `DfsAlgorithm`, `AStarAlgorithm`).
+  - `registeredAlgorithms`: القائمة المركزية التي تحتوي مثيلات الخوارزميات السبع بالترتيب الأكاديمي (`BfsAlgorithm`, `DfsAlgorithm`, `IdsAlgorithm`, `GreedyAlgorithm`, `AStarAlgorithm`, `IdaStarAlgorithm`, `HillClimbingAlgorithm`).
   - `all -> List<SearchAlgorithm>`: تعيد القائمة كاملة وتقرأ منها جميع شاشات الواجهة والمقارنة.
   - `byId(String id) -> SearchAlgorithm` & `tryById(String id) -> SearchAlgorithm?`: للبحث عن خوارزمية عبر معرّفها.
   - `byCategory(AlgorithmCategory category) -> List<SearchAlgorithm>`: لترشيح الخوارزميات حسب الفئة.
-  - `activeCategories -> List<AlgorithmCategory>`: تعيد الفئات غير الفارغة فقط.
+  - `activeCategories -> List<AlgorithmCategory>`: تعيد الفئات غير الفارغة فقط (تغطي الآن جميع الفئات الأربع).
 
 ---
 
